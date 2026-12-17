@@ -1,0 +1,967 @@
+{
+  "info": {
+    "_postman_id": "a1c4e9b0-7b1c-4c3a-9c44-200000000001",
+    "name": "DSN x RTS - UAT (dsn-module-express)",
+    "description": "Postman collection untuk UAT DSN Hub Center Open API v1.3 melalui middleware dsn-module-express.\n\nBerdasarkan file: DSN x RTS - UAT Test Case.xlsx\n- Case 1: ShopeePay Open Denom (ProductID katalog UAT: 10004841154303)\n- Case 2: ShopeePay Fix Denom (ProductID katalog UAT: 10004841157497)\n\nCatatan penting:\n1. Pastikan dsn-module-express berjalan (`npm run dev`, port 3005) dan .env sudah terisi DSN_CLIENT_ID, DSN_CLIENT_SECRET, DSN_PRIVATE_KEY_PATH.\n2. Jalankan request `00. Setup & Catalog -> Get ShopeePay Products` terlebih dahulu untuk memverifikasi ProductID di katalog UAT.\n3. Untuk Case 1.2 & 2.2 (0081004042608), dsn-module-express saat ini mengubah awalan `0` menjadi `62` via `msisdn62()` -> `62081004042608`. Cek log console server jika DSN menolak format tersebut.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "00. Setup & Catalog",
+      "description": "Cek health server middleware dan ambil katalog produk DSN UAT untuk memastikan product_id ShopeePay Open & Fix Denom.",
+      "item": [
+        {
+          "name": "Health Check (GET /)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Server running', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.code).to.eql('OK');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                ""
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "API Health Check (GET /api)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('API OK', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.code).to.eql('OK');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Balance (GET /api/balance)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('DSN error_code is success', function () {",
+                  "  pm.expect(json.errors && json.errors.error_code).to.eql('success');",
+                  "  pm.expect(json.data).to.be.an('object');",
+                  "  pm.expect(json.data.latest_balance).to.be.a('number');",
+                  "});",
+                  "if (json.data && typeof json.data.latest_balance === 'number') {",
+                  "  console.log('Latest balance (IDR):', json.data.latest_balance / 100000);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/balance",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "balance"
+              ]
+            },
+            "description": "Memanggil `/openapi/v1/balance/query` di DSN. Nilai `data.latest_balance` dari DSN berskala ×100.000."
+          },
+          "response": []
+        },
+        {
+          "name": "Get ShopeePay Products (GET /api/products)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const json = pm.response.json();",
+                  "pm.test('DSN error_code is success', function () {",
+                  "  pm.expect(json.errors && json.errors.error_code).to.eql('success');",
+                  "});",
+                  "",
+                  "const products = (json.data && json.data.product) || [];",
+                  "console.log('Total ShopeePay products:', products.length);",
+                  "products.forEach(function (p) {",
+                  "  console.log({",
+                  "    product_id: p.product_id,",
+                  "    product_name: p.product_name,",
+                  "    price: p.price,",
+                  "    denomination_type: p.properties && p.properties.denomination_type,",
+                  "    product_denomination: p.properties && p.properties.product_denomination",
+                  "  });",
+                  "});",
+                  "",
+                  "const openId = pm.environment.get('open_product_id');",
+                  "const fixId = pm.environment.get('fix_product_id');",
+                  "const fixAltId = pm.environment.get('fix_product_id_alt');",
+                  "",
+                  "const ids = products.map(function (p) { return String(p.product_id); });",
+                  "console.log('Open product_id (' + openId + ') in catalog:', ids.includes(openId));",
+                  "console.log('Fix product_id (' + fixId + ') in catalog:', ids.includes(fixId));",
+                  "console.log('Fix alt product_id (' + fixAltId + ') in catalog:', ids.includes(fixAltId));",
+                  "",
+                  "if (!ids.includes(fixId) && ids.includes(fixAltId)) {",
+                  "  pm.environment.set('fix_product_id', fixAltId);",
+                  "  console.log('Auto-updated fix_product_id env var to:', fixAltId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/products?category_level_1=1&category_level_3=shopeepay_topup_id&page_size=100",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "products"
+              ],
+              "query": [
+                {
+                  "key": "category_level_1",
+                  "value": "1",
+                  "description": "1 = topup, 2 = epin, 3 = bill"
+                },
+                {
+                  "key": "category_level_3",
+                  "value": "shopeepay_topup_id"
+                },
+                {
+                  "key": "page_size",
+                  "value": "100"
+                }
+              ]
+            },
+            "description": "Memanggil `/openapi/v1/product/detail` di DSN dan memverifikasi product_id Open Denom (`10004541154303`) serta Fix Denom (`10004841157497` vs `10004541157497`).\n\nJika `10004841157497` tidak ada di katalog tetapi `10004541157497` ada, script test otomatis mengganti variable `fix_product_id` ke `10004541157497`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get All Topup Products (GET /api/products)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('DSN error_code is success', function () {",
+                  "  pm.expect(json.errors && json.errors.error_code).to.eql('success');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/products?category_level_1=1&page_size=100",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "products"
+              ],
+              "query": [
+                {
+                  "key": "category_level_1",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "100"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Case 1 - ShopeePay Open Denom",
+      "description": "Sheet: Case 1 ShopeePay Open Denom\nProductID: 10004541154303\nOpen Denomination wajib kirim `amount` (dalam rupiah, misal 10000; middleware mengali dengan DSN_AMOUNT_SCALE=100000).",
+      "item": [
+        {
+          "name": "1.1 Check Account - Successful (6285173292203)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Response Message: Successful', function () {",
+                  "  pm.expect(json.errors && json.errors.error_code).to.eql('success');",
+                  "  pm.expect(json.data).to.be.an('object');",
+                  "  pm.expect(json.data.sp_topup_no).to.exist;",
+                  "});",
+                  "console.log('1.1 Check Account response:', JSON.stringify(json));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kode\": \"{{open_product_id}}\",\n  \"tujuan\": \"{{phone_success}}\",\n  \"amount\": {{open_amount}}\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/inquiry",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "inquiry"
+              ]
+            },
+            "description": "UAT Case 1 No. 1\n- Module: Pre-Check Payment\n- Test Case: Check Account (ProductID: 10004541154303)\n- Destination Number: 6285173292203\n- DSN Endpoint: /openapi/v1/topup/inquiry\n- Expected Result: Response Message: Successful"
+          },
+          "response": []
+        },
+        {
+          "name": "1.2 Blocked or Locked Account (0081004042608)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Has DSN errors object', function () {",
+                  "  pm.expect(json.errors).to.be.an('object');",
+                  "  pm.expect(json.errors.error_code).to.be.a('string');",
+                  "});",
+                  "console.log('1.2 Blocked/Locked response:', JSON.stringify(json));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kode\": \"{{open_product_id}}\",\n  \"tujuan\": \"{{phone_blocked}}\",\n  \"amount\": {{open_amount}}\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/inquiry",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "inquiry"
+              ]
+            },
+            "description": "UAT Case 1 No. 2\n- Module: Pre-Check Payment\n- Test Case: Blocked or Locked Account (ProductID: 10004541154303) - H2H partner cannot create a disbursement request if the user's account status is Banned or Locked.\n- Destination Number: 0081004042608\n- DSN Endpoint: /openapi/v1/topup/inquiry\n- Expected Result di Excel: Response Message: Successful (cek field status/message akun atau hasil aktual DSN)\n\nPerhatian: `msisdn62('0081004042608')` di dsn-module-express menghasilkan `62081004042608`."
+          },
+          "response": []
+        },
+        {
+          "name": "1.3 User Wallet Inflow Limit Reached (6281252132113)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK (DSN error response passed through)', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Response Message: Failed (error_code != success)', function () {",
+                  "  pm.expect(json.errors).to.be.an('object');",
+                  "  pm.expect(json.errors.error_code).to.not.eql('success');",
+                  "});",
+                  "console.log('1.3 Inflow Limit response:', JSON.stringify(json));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kode\": \"{{open_product_id}}\",\n  \"tujuan\": \"{{phone_inflow_limit}}\",\n  \"amount\": {{open_amount}}\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/inquiry",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "inquiry"
+              ]
+            },
+            "description": "UAT Case 1 No. 3\n- Module: Pre-Check Payment\n- Test Case: User Wallet Inflow Limit Reached (ProductID: 10004541154303)\n- Destination Number: 6281252132113\n- DSN Endpoint: /openapi/v1/topup/inquiry\n- Expected Result: Response Message: Failed"
+          },
+          "response": []
+        },
+        {
+          "name": "1.4 Create TopUp (6285173292203)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const idtrx = 'UAT_OPEN_' + Date.now();",
+                  "pm.collectionVariables.set('current_idtrx_open', idtrx);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const json = pm.response.json();",
+                  "pm.test('Valid IRS order response', function () {",
+                  "  pm.expect(json.idtrx).to.eql(pm.collectionVariables.get('current_idtrx_open'));",
+                  "  pm.expect(json.kode).to.eql(pm.environment.get('open_product_id'));",
+                  "  pm.expect(['sukses', 'pending', 'gagal']).to.include(json.status);",
+                  "  pm.expect(json.status).to.not.eql('gagal');",
+                  "});",
+                  "",
+                  "if (json.idtrx) pm.environment.set('last_idtrx_open', json.idtrx);",
+                  "if (json.vendor_idtrx) pm.environment.set('last_vendor_idtrx_open', String(json.vendor_idtrx));",
+                  "console.log('1.4 Create TopUp response:', JSON.stringify(json));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idtrx\": \"{{current_idtrx_open}}\",\n  \"kode\": \"{{open_product_id}}\",\n  \"tujuan\": \"{{phone_success}}\",\n  \"amount\": {{open_amount}}\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/order",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "order"
+              ]
+            },
+            "description": "UAT Case 1 No. 4\n- Module: Payment\n- Test Case: Create TopUp (ProductID: 10004541154303)\n- Destination Number: 6285173292203\n- Alur middleware ke DSN: `/openapi/v1/topup/inquiry` -> `/openapi/v1/reference` -> `/openapi/v1/order/create`\n- Expected Result: Response Message: Successful\n\nPre-request script otomatis membuat `idtrx` unik dan menyimpan `last_idtrx_open` & `last_vendor_idtrx_open` untuk dipakai di step 1.5."
+          },
+          "response": []
+        },
+        {
+          "name": "1.5 Check Top Up Status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Order found & matches last_idtrx_open', function () {",
+                  "  pm.expect(json.idtrx).to.eql(pm.environment.get('last_idtrx_open'));",
+                  "  pm.expect(['sukses', 'pending', 'gagal']).to.include(json.status);",
+                  "});",
+                  "console.log('1.5 Check Top Up Status response:', JSON.stringify(json));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/order_status?idtrx={{last_idtrx_open}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "order_status"
+              ],
+              "query": [
+                {
+                  "key": "idtrx",
+                  "value": "{{last_idtrx_open}}"
+                }
+              ]
+            },
+            "description": "UAT Case 1 No. 5\n- Module: Post-Payment\n- Test Case: Check Top Up Status (ProductID: 10004541154303)\n- DSN Endpoint: /openapi/v1/order/detail (dipanggil middleware jika status lokal masih pending)\n- Expected Result: Response Message: Successful"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Case 2 - ShopeePay Fix Denom",
+      "description": "Sheet: Case 2 ShopeePay Fix Denom\nProductID di Excel: 10004841157497 (No. 1) dan 10004541157497 (No. 2-5).\nFix Denomination TIDAK perlu kirim `amount`; middleware mengambil `product_denomination` dari properties katalog produk.",
+      "item": [
+        {
+          "name": "2.1 Check Account - Successful (6285173292203)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Response Message: Successful', function () {",
+                  "  pm.expect(json.errors && json.errors.error_code).to.eql('success');",
+                  "  pm.expect(json.data).to.be.an('object');",
+                  "  pm.expect(json.data.sp_topup_no).to.exist;",
+                  "});",
+                  "console.log('2.1 Check Account response:', JSON.stringify(json));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kode\": \"{{fix_product_id}}\",\n  \"tujuan\": \"{{phone_success}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/inquiry",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "inquiry"
+              ]
+            },
+            "description": "UAT Case 2 No. 1\n- Module: Pre-Check Payment\n- Test Case: Check Account (ProductID di Excel: 10004841157497)\n- Destination Number: 6285173292203\n- DSN Endpoint: /openapi/v1/topup/inquiry\n- Expected Result: Response Message: Successful"
+          },
+          "response": []
+        },
+        {
+          "name": "2.2 Blocked or Locked Account (0081004042608)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Has DSN errors object', function () {",
+                  "  pm.expect(json.errors).to.be.an('object');",
+                  "  pm.expect(json.errors.error_code).to.be.a('string');",
+                  "});",
+                  "console.log('2.2 Blocked/Locked response:', JSON.stringify(json));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kode\": \"{{fix_product_id}}\",\n  \"tujuan\": \"{{phone_blocked}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/inquiry",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "inquiry"
+              ]
+            },
+            "description": "UAT Case 2 No. 2\n- Module: Pre-Check Payment\n- Test Case: Blocked or Locked Account (ProductID di Excel: 10004541157497)\n- Destination Number: 0081004042608\n- DSN Endpoint: /openapi/v1/topup/inquiry\n- Expected Result di Excel: Response Message: Successful\n\nPerhatian: `msisdn62('0081004042608')` di dsn-module-express menghasilkan `62081004042608`."
+          },
+          "response": []
+        },
+        {
+          "name": "2.3 User Wallet Inflow Limit Reached (6281252132113)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK (DSN error response passed through)', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Response Message: Failed (error_code != success)', function () {",
+                  "  pm.expect(json.errors).to.be.an('object');",
+                  "  pm.expect(json.errors.error_code).to.not.eql('success');",
+                  "});",
+                  "console.log('2.3 Inflow Limit response:', JSON.stringify(json));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kode\": \"{{fix_product_id}}\",\n  \"tujuan\": \"{{phone_inflow_limit}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/inquiry",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "inquiry"
+              ]
+            },
+            "description": "UAT Case 2 No. 3\n- Module: Pre-Check Payment\n- Test Case: User Wallet Inflow Limit Reached\n- Destination Number: 6281252132113\n- DSN Endpoint: /openapi/v1/topup/inquiry\n- Expected Result: Response Message: Failed"
+          },
+          "response": []
+        },
+        {
+          "name": "2.4 Create TopUp (6285173292203)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const idtrx = 'UAT_FIX_' + Date.now();",
+                  "pm.collectionVariables.set('current_idtrx_fix', idtrx);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const json = pm.response.json();",
+                  "pm.test('Valid IRS order response', function () {",
+                  "  pm.expect(json.idtrx).to.eql(pm.collectionVariables.get('current_idtrx_fix'));",
+                  "  pm.expect(json.kode).to.eql(pm.environment.get('fix_product_id'));",
+                  "  pm.expect(['sukses', 'pending', 'gagal']).to.include(json.status);",
+                  "  pm.expect(json.status).to.not.eql('gagal');",
+                  "});",
+                  "",
+                  "if (json.idtrx) pm.environment.set('last_idtrx_fix', json.idtrx);",
+                  "if (json.vendor_idtrx) pm.environment.set('last_vendor_idtrx_fix', String(json.vendor_idtrx));",
+                  "console.log('2.4 Create TopUp response:', JSON.stringify(json));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idtrx\": \"{{current_idtrx_fix}}\",\n  \"kode\": \"{{fix_product_id}}\",\n  \"tujuan\": \"{{phone_success}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/order",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "order"
+              ]
+            },
+            "description": "UAT Case 2 No. 4\n- Module: Payment\n- Test Case: Create TopUp\n- Destination Number: 6285173292203\n- Alur middleware ke DSN: `/openapi/v1/topup/inquiry` -> `/openapi/v1/reference` -> `/openapi/v1/order/create`\n- Expected Result: Response Message: Successful\n\nPre-request script otomatis membuat `idtrx` unik dan menyimpan `last_idtrx_fix` & `last_vendor_idtrx_fix` untuk dipakai di step 2.5."
+          },
+          "response": []
+        },
+        {
+          "name": "2.5 Check Top Up Status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Order found & matches last_idtrx_fix', function () {",
+                  "  pm.expect(json.idtrx).to.eql(pm.environment.get('last_idtrx_fix'));",
+                  "  pm.expect(['sukses', 'pending', 'gagal']).to.include(json.status);",
+                  "});",
+                  "console.log('2.5 Check Top Up Status response:', JSON.stringify(json));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/order_status?idtrx={{last_idtrx_fix}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "order_status"
+              ],
+              "query": [
+                {
+                  "key": "idtrx",
+                  "value": "{{last_idtrx_fix}}"
+                }
+              ]
+            },
+            "description": "UAT Case 2 No. 5\n- Module: Post-Payment\n- Test Case: Check Top Up Status\n- DSN Endpoint: /openapi/v1/order/detail\n- Expected Result: Response Message: Successful"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03. Callback & Middleware Helpers",
+      "description": "Simulasi callback dari DSN (dengan HMAC-SHA256 otomatis) dan pengecekan idempotency / variasi GET.",
+      "item": [
+        {
+          "name": "Simulate DSN Callback (POST /api/callback/dsn)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const secret = pm.environment.get('dsn_client_secret');",
+                  "if (!secret) {",
+                  "  console.warn('Set dsn_client_secret di environment dulu untuk generate HMAC callback.');",
+                  "}",
+                  "const refId = pm.environment.get('last_vendor_idtrx_open') || pm.environment.get('last_vendor_idtrx_fix') || '0';",
+                  "const productId = pm.environment.get('open_product_id');",
+                  "const ts = Math.floor(Date.now() / 1000);",
+                  "const nonce = pm.variables.replaceIn('{{$guid}}');",
+                  "",
+                  "const rawBody = '{\"reference_id\":' + refId + ',\"order_status\":1,\"product_id\":\"' + productId + '\",\"pay_amount\":1000000000,\"provider_reference_id\":\"SIM_SN_' + ts + '\"}';",
+                  "const sig = CryptoJS.HmacSHA256(rawBody, secret || '').toString(CryptoJS.enc.Hex);",
+                  "",
+                  "pm.collectionVariables.set('cb_raw_body', rawBody);",
+                  "pm.collectionVariables.set('cb_auth', 'HMAC-SHA256 ' + sig);",
+                  "pm.collectionVariables.set('cb_ts', String(ts));",
+                  "pm.collectionVariables.set('cb_nonce', nonce);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 ACK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('ACK error_code is success', function () {",
+                  "  pm.expect(json.errors && json.errors.error_code).to.eql('success');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "{{cb_auth}}"
+              },
+              {
+                "key": "Timestamp",
+                "value": "{{cb_ts}}"
+              },
+              {
+                "key": "X-Nonce",
+                "value": "{{cb_nonce}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{cb_raw_body}}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/callback/dsn",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "callback",
+                "dsn"
+              ]
+            },
+            "description": "Simulasi callback DSN -> middleware. Isi `dsn_client_secret` di Postman Environment agar header `Authorization: HMAC-SHA256 <hex>` valid. Pre-request script otomatis menjaga `reference_id` tetap presisi penuh sebagai raw JSON number."
+          },
+          "response": []
+        },
+        {
+          "name": "Idempotency Resend Order (POST /api/order)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Returns existing idtrx without duplicate order', function () {",
+                  "  pm.expect(json.idtrx).to.eql(pm.environment.get('last_idtrx_open'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idtrx\": \"{{last_idtrx_open}}\",\n  \"kode\": \"{{open_product_id}}\",\n  \"tujuan\": \"{{phone_success}}\",\n  \"amount\": {{open_amount}}\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/order",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "order"
+              ]
+            },
+            "description": "Verifikasi guard idempotency: jika `idtrx` sudah `pending` atau `sukses` di SQLite, middleware tidak membuat order baru ke DSN."
+          },
+          "response": []
+        },
+        {
+          "name": "Check Inquiry via GET (GET /api/inquiry)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('DSN error_code is success', function () {",
+                  "  pm.expect(json.errors && json.errors.error_code).to.eql('success');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/inquiry?kode={{open_product_id}}&tujuan={{phone_success}}&amount={{open_amount}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "inquiry"
+              ],
+              "query": [
+                {
+                  "key": "kode",
+                  "value": "{{open_product_id}}"
+                },
+                {
+                  "key": "tujuan",
+                  "value": "{{phone_success}}"
+                },
+                {
+                  "key": "amount",
+                  "value": "{{open_amount}}"
+                }
+              ]
+            },
+            "description": "Varian GET untuk endpoint `/api/inquiry` yang juga didukung IRS."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "current_idtrx_open",
+      "value": ""
+    },
+    {
+      "key": "current_idtrx_fix",
+      "value": ""
+    },
+    {
+      "key": "cb_raw_body",
+      "value": ""
+    },
+    {
+      "key": "cb_auth",
+      "value": ""
+    },
+    {
+      "key": "cb_ts",
+      "value": ""
+    },
+    {
+      "key": "cb_nonce",
+      "value": ""
+    }
+  ]
+}

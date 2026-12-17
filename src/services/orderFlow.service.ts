@@ -131,7 +131,7 @@ export async function placeOrder(payload: IrsOrderRequest): Promise<OrderRecord>
   const { idtrx, kode, tujuan } = payload;
 
   // Pending paling awal biar retry IRS barengan langsung kena idempotency guard.
-  startPendingOrder({ idtrx, kode, tujuan });
+  startPendingOrder({ idtrx, kode, tujuan, format: payload.format });
 
   // Sebelum create order belum ada order di DSN, jadi error apa pun aman ditandai gagal.
   let product: DsnProduct | undefined;

@@ -936,6 +936,335 @@
           "response": []
         }
       ]
+    },
+    {
+      "name": "04. IRS Billpayment Contract (via-style)",
+      "description": "Kontrak IRS yang disamakan dengan via-module-express / rajabiller-module:\n- `jenis=5`: Inquiry\n- `jenis=6`: Bayar\n- `/api/billpayment/status`: Cek status\n\nResponse format: `{ success, rc, kode, tujuan, reffid, harga, idtrx, sn, status, msg, nama, balance }`",
+      "item": [
+        {
+          "name": "Billpayment Inquiry Open Denom (jenis=5)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const idtrx = 'BP_OPEN_' + Date.now();",
+                  "pm.collectionVariables.set('bp_idtrx_open', idtrx);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Billpayment inquiry rc=00 status=1', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.rc).to.eql('00');",
+                  "  pm.expect(json.status).to.eql(1);",
+                  "  pm.expect(json.idtrx).to.eql(pm.collectionVariables.get('bp_idtrx_open'));",
+                  "});",
+                  "console.log('Billpayment jenis=5 open:', JSON.stringify(json));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/billpayment?jenis=5&produk={{open_product_id}}&idpel={{phone_success}}&idtrx={{bp_idtrx_open}}&amount={{open_amount}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "billpayment"
+              ],
+              "query": [
+                {
+                  "key": "jenis",
+                  "value": "5"
+                },
+                {
+                  "key": "produk",
+                  "value": "{{open_product_id}}"
+                },
+                {
+                  "key": "idpel",
+                  "value": "{{phone_success}}"
+                },
+                {
+                  "key": "idtrx",
+                  "value": "{{bp_idtrx_open}}"
+                },
+                {
+                  "key": "amount",
+                  "value": "{{open_amount}}"
+                }
+              ]
+            },
+            "description": "Inquiry ShopeePay Open Denom via kontrak `/api/billpayment?jenis=5`. Menyimpan `nama` di DB lokal untuk `idtrx` yang sama."
+          },
+          "response": []
+        },
+        {
+          "name": "Billpayment Bayar Open Denom (jenis=6)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('bp_idtrx_open')) {",
+                  "  pm.collectionVariables.set('bp_idtrx_open', 'BP_OPEN_' + Date.now());",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Billpayment bayar valid rc', function () {",
+                  "  pm.expect(['00', '68']).to.include(json.rc);",
+                  "  pm.expect(json.idtrx).to.eql(pm.collectionVariables.get('bp_idtrx_open'));",
+                  "});",
+                  "if (json.reffid) pm.environment.set('last_vendor_idtrx_open', String(json.reffid));",
+                  "console.log('Billpayment jenis=6 open:', JSON.stringify(json));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/billpayment?jenis=6&produk={{open_product_id}}&idpel={{phone_success}}&idtrx={{bp_idtrx_open}}&amount={{open_amount}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "billpayment"
+              ],
+              "query": [
+                {
+                  "key": "jenis",
+                  "value": "6"
+                },
+                {
+                  "key": "produk",
+                  "value": "{{open_product_id}}"
+                },
+                {
+                  "key": "idpel",
+                  "value": "{{phone_success}}"
+                },
+                {
+                  "key": "idtrx",
+                  "value": "{{bp_idtrx_open}}"
+                },
+                {
+                  "key": "amount",
+                  "value": "{{open_amount}}"
+                }
+              ]
+            },
+            "description": "Bayar ShopeePay Open Denom via kontrak `/api/billpayment?jenis=6` dengan `idtrx` dari step `jenis=5`."
+          },
+          "response": []
+        },
+        {
+          "name": "Billpayment Inquiry Fix Denom (jenis=5)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const idtrx = 'BP_FIX_' + Date.now();",
+                  "pm.collectionVariables.set('bp_idtrx_fix', idtrx);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Billpayment inquiry rc=00 status=1', function () {",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.rc).to.eql('00');",
+                  "  pm.expect(json.status).to.eql(1);",
+                  "});",
+                  "console.log('Billpayment jenis=5 fix:', JSON.stringify(json));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/billpayment?jenis=5&produk={{fix_product_id}}&idpel={{phone_success}}&idtrx={{bp_idtrx_fix}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "billpayment"
+              ],
+              "query": [
+                {
+                  "key": "jenis",
+                  "value": "5"
+                },
+                {
+                  "key": "produk",
+                  "value": "{{fix_product_id}}"
+                },
+                {
+                  "key": "idpel",
+                  "value": "{{phone_success}}"
+                },
+                {
+                  "key": "idtrx",
+                  "value": "{{bp_idtrx_fix}}"
+                }
+              ]
+            },
+            "description": "Inquiry ShopeePay Fix Denom via kontrak `/api/billpayment?jenis=5` (tanpa `amount`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Billpayment Bayar Fix Denom (jenis=6)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('bp_idtrx_fix')) {",
+                  "  pm.collectionVariables.set('bp_idtrx_fix', 'BP_FIX_' + Date.now());",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Billpayment bayar valid rc', function () {",
+                  "  pm.expect(['00', '68']).to.include(json.rc);",
+                  "});",
+                  "if (json.reffid) pm.environment.set('last_vendor_idtrx_fix', String(json.reffid));",
+                  "console.log('Billpayment jenis=6 fix:', JSON.stringify(json));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/billpayment?jenis=6&produk={{fix_product_id}}&idpel={{phone_success}}&idtrx={{bp_idtrx_fix}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "billpayment"
+              ],
+              "query": [
+                {
+                  "key": "jenis",
+                  "value": "6"
+                },
+                {
+                  "key": "produk",
+                  "value": "{{fix_product_id}}"
+                },
+                {
+                  "key": "idpel",
+                  "value": "{{phone_success}}"
+                },
+                {
+                  "key": "idtrx",
+                  "value": "{{bp_idtrx_fix}}"
+                }
+              ]
+            },
+            "description": "Bayar ShopeePay Fix Denom via kontrak `/api/billpayment?jenis=6`."
+          },
+          "response": []
+        },
+        {
+          "name": "Billpayment Check Status (GET /api/billpayment/status)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Valid BillpaymentResponse', function () {",
+                  "  pm.expect(json.rc).to.be.a('string');",
+                  "  pm.expect([0, 1]).to.include(json.status);",
+                  "});",
+                  "console.log('Billpayment status:', JSON.stringify(json));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/billpayment/status?idtrx={{bp_idtrx_open}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "billpayment",
+                "status"
+              ],
+              "query": [
+                {
+                  "key": "idtrx",
+                  "value": "{{bp_idtrx_open}}"
+                }
+              ]
+            },
+            "description": "Cek status order format `BillpaymentResponse` (ganti `idtrx` dengan `{{bp_idtrx_fix}}` untuk cek order Fix Denom)."
+          },
+          "response": []
+        }
+      ]
     }
   ],
   "variable": [
@@ -945,6 +1274,14 @@
     },
     {
       "key": "current_idtrx_fix",
+      "value": ""
+    },
+    {
+      "key": "bp_idtrx_open",
+      "value": ""
+    },
+    {
+      "key": "bp_idtrx_fix",
       "value": ""
     },
     {

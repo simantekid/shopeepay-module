@@ -1,10 +1,27 @@
 export type IrsStatus = 'pending' | 'sukses' | 'gagal';
+export type OrderFormat = 'order' | 'billpayment';
+
+export interface BillpaymentResponse {
+  success: boolean;
+  rc: string;
+  kode: string;
+  tujuan: string;
+  reffid: string;
+  harga: number;
+  idtrx: string;
+  sn: string | null;
+  status: number;
+  msg: string;
+  nama: string | null;
+  balance: number | null;
+}
 
 export interface IrsOrderRequest {
   idtrx: string;
   tujuan: string;
   kode: string;
   amount?: number;
+  format?: OrderFormat;
 }
 
 export interface IrsOrderResponse {
@@ -27,6 +44,7 @@ export interface OrderRecord {
   sn: string | null;
   msg: string;
   price: number | null;
+  format?: OrderFormat;
   created_at: string;
   updated_at: string;
 }

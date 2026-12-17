@@ -81,6 +81,7 @@ const DROP_KEYS = new Set([
 
 const PARTIAL_KEYS = new Set([
   'tujuan',
+  'idpel',
   'phone_number',
   'customer_id',
   'family_va_number',
@@ -93,6 +94,7 @@ const PARTIAL_KEYS = new Set([
   'user_name',
   'customer_name',
   'name',
+  'nama',
 ]);
 
 /** Samarkan bagian tengah string sensitif. */
@@ -190,22 +192,39 @@ export function dsnOrderStatusToTrxStatus(orderStatus: unknown): IrsStatus | und
   return undefined;
 }
 
+function billpaymentTrxStatus(body: Record<string, unknown>): IrsStatus | undefined {
+  if (body.rc === undefined) return undefined;
+  if (body.status === 1 || body.rc === '00') return 'sukses';
+  if (body.rc === '68') return 'pending';
+  return 'gagal';
+}
+
 function buildIrsEventMeta(req: Request, source: Record<string, unknown>, responseBody: unknown, statusCode: number) {
   const path = req.path === '/' ? req.baseUrl : `${req.baseUrl}${req.path}`;
   const rb = (responseBody && typeof responseBody === 'object' ? responseBody : {}) as Record<string, unknown>;
   const errors = rb.errors && typeof rb.errors === 'object' ? (rb.errors as Record<string, unknown>) : undefined;
+  const produk = source.produk ?? source.kode ?? '-';
+  const jenis = source.jenis ? `jenis=${source.jenis} ` : '';
+
+  if (rb.rc !== undefined) {
+    const isTrx = source.jenis === '6' || source.jenis === 6 || path.endsWith('/status');
+    return {
+      trxStatus: isTrx ? billpaymentTrxStatus(rb) : undefined,
+      summary: `${req.method} ${path} ${jenis}produk=${produk} -> rc=${rb.rc} ${rb.msg ?? ''}`.trim(),
+    };
+  }
 
   if (isIrsStatus(rb.status)) {
     return {
       trxStatus: rb.status,
-      summary: `${req.method} ${path} kode=${source.kode ?? '-'} -> ${rb.status} ${rb.msg ?? ''}`.trim(),
+      summary: `${req.method} ${path} kode=${produk} -> ${rb.status} ${rb.msg ?? ''}`.trim(),
     };
   }
 
   const result = errors?.error_code ? String(errors.error_code) : String(rb.code ?? statusCode);
   return {
     trxStatus: undefined,
-    summary: `${req.method} ${path} kode=${source.kode ?? '-'} -> ${result}`.trim(),
+    summary: `${req.method} ${path} kode=${produk} -> ${result}`.trim(),
   };
 }
 

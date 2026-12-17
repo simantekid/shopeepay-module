@@ -31,6 +31,8 @@ openssl rsa -in dsn_uat_private.pem -pubout -out dsn_uat_public.pem
 
 | Method | Path | Param | Keterangan |
 |---|---|---|---|
+| GET/POST | `/api/billpayment` | `jenis` (`5` inquiry, `6` bayar), `produk`, `idpel`, `idtrx`, `amount` (opsional) | Kontrak ala `via-module-express` / `rajabiller-module` (`rc`: `00`/`68`/error, `status`: `1`/`0`, `balance` rupiah) |
+| GET | `/api/billpayment/status` | `idtrx` | cek status order format `BillpaymentResponse` |
 | GET/POST | `/api/order` | `idtrx`, `kode`, `tujuan`, `amount` (opsional) | `kode` = `product_id` DSN, `idtrx` dikirim sebagai `partner_order_id` |
 | GET | `/api/order_status` | `idtrx` | pending dicek ulang ke DSN (order detail), final dijawab dari db |
 | GET/POST | `/api/inquiry` | `kode`, `tujuan`, `amount` (ShopeePay open denomination) | cek tagihan / akun. Nominal tagihan/fee di `data` sudah dibagi `DSN_AMOUNT_SCALE` ke rupiah (`product_denomination` tetap rupiah) |

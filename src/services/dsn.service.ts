@@ -1,3 +1,4 @@
+import { toRupiah } from '../lib/amount';
 import { dsnRequest } from '../lib/httpClient';
 import {
   DsnBalance,
@@ -56,4 +57,15 @@ export function queryBalance() {
     path: '/openapi/v1/balance/query',
     body: {},
   });
+}
+
+// Best effort: saldo pelengkap response billpayment, jangan bikin transaksi gagal.
+export async function getBalanceAmount(): Promise<number | null> {
+  try {
+    const res = await queryBalance();
+    return res.errors?.error_code === 'success' && res.data ? toRupiah(res.data.latest_balance) : null;
+  } catch (err) {
+    console.error('[balance] gagal ambil saldo DSN:', err instanceof Error ? err.message : err);
+    return null;
+  }
 }

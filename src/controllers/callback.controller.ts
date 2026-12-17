@@ -1,39 +1,54 @@
 import { RequestHandler } from 'express';
 import axios from 'axios';
 import { config } from '../config/env';
-import { findOrderByVendorIdtrx, toIrsResponse, updateOrder } from '../services/orderStore.service';
+import * as dsnService from '../services/dsn.service';
+import { findOrderByVendorIdtrx, toBillpaymentResponse, toIrsResponse, updateOrder } from '../services/orderStore.service';
+import { findProduct } from '../services/productCatalog.service';
 import { verifyCallbackSignature } from '../lib/signature';
 import { idToString, parseDsnJson } from '../lib/json';
 import { setCurrentIdtrx, track } from '../lib/monitor';
 import { mapDsnOrder } from '../lib/statusMapper';
-import { DsnCallbackPayload, DsnOrder, IrsOrderResponse } from '../types/dsn';
+import { BillpaymentResponse, DsnCallbackPayload, DsnOrder, IrsOrderResponse, OrderRecord } from '../types/dsn';
 
 const ACK = { errors: { error_code: 'success' } };
 
-async function forwardToIrs(payload: IrsOrderResponse) {
+async function buildForwardPayload(order: OrderRecord): Promise<BillpaymentResponse | IrsOrderResponse> {
+  if (order.format !== 'billpayment') return toIrsResponse(order);
+  const [product, balance] = await Promise.all([
+    findProduct(order.kode).catch((err) => {
+      console.warn('[callback] gagal muat katalog untuk nama produk:', err instanceof Error ? err.message : err);
+      return undefined;
+    }),
+    dsnService.getBalanceAmount(),
+  ]);
+  return toBillpaymentResponse(order, product?.product_name, balance);
+}
+
+async function forwardToIrs(order: OrderRecord) {
   if (!config.irsCallbackUrl) return;
+  const payload = await buildForwardPayload(order);
   console.log('[forward to IRS] kirim ke', config.irsCallbackUrl, JSON.stringify(payload));
   const started = Date.now();
   try {
     const { status, data } = await axios.post(config.irsCallbackUrl, payload, { timeout: 10000 });
-    console.log('[forward to IRS]', payload.idtrx, '-> HTTP', status, 'response body:', JSON.stringify(data));
+    console.log('[forward to IRS]', order.idtrx, '-> HTTP', status, 'response body:', JSON.stringify(data));
     track({
-      idtrx: payload.idtrx,
+      idtrx: order.idtrx,
       type: 'irs_forward',
-      summary: `forward ke IRS status=${payload.status} -> HTTP ${status}`,
-      trx_status: payload.status,
+      summary: `forward ke IRS status=${order.status} -> HTTP ${status}`,
+      trx_status: order.status,
       http_status: status,
       duration_ms: Date.now() - started,
       payload: { request: payload, response: data },
     });
   } catch (err) {
-    console.error('[forward to IRS] gagal', payload.idtrx, err instanceof Error ? err.message : err);
+    console.error('[forward to IRS] gagal', order.idtrx, err instanceof Error ? err.message : err);
     const httpStatus = axios.isAxiosError(err) ? err.response?.status : undefined;
     track({
-      idtrx: payload.idtrx,
+      idtrx: order.idtrx,
       type: 'irs_forward',
       summary: `forward ke IRS GAGAL: ${httpStatus ? `HTTP ${httpStatus}` : err instanceof Error ? err.message : err}`,
-      trx_status: payload.status,
+      trx_status: order.status,
       http_status: httpStatus,
       duration_ms: Date.now() - started,
       payload: { request: payload },
@@ -92,5 +107,5 @@ export const handleOrderCallback: RequestHandler = (req, res) => {
 
   const updated = updateOrder({ idtrx: order.idtrx, ...mapped });
   console.log(`[callback] ${order.idtrx} reference_id=${referenceId} order_status=${data.order_status} -> ${updated.status}`);
-  if (updated.status !== 'pending') void forwardToIrs(toIrsResponse(updated));
+  if (updated.status !== 'pending') void forwardToIrs(updated);
 };

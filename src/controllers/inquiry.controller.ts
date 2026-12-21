@@ -1,7 +1,7 @@
 import { RequestHandler } from 'express';
 import * as dsnService from '../services/dsn.service';
 import { findProduct } from '../services/productCatalog.service';
-import { toRupiah } from '../lib/amount';
+import { parseAmount, toRupiah } from '../lib/amount';
 import {
   billInquiryAttributes,
   gameAccountAttributes,
@@ -43,10 +43,10 @@ function convertInquiryAmounts(value: unknown): unknown {
 export const inquiry: RequestHandler = async (req, res, next) => {
   try {
     const source = { ...(req.body as Record<string, unknown>), ...req.query } as Record<string, unknown>;
+    console.log(`[inquiry] input ${req.method} ${req.path}`, JSON.stringify(source));
     const kode = String(source.kode ?? '').trim();
     const tujuan = String(source.tujuan ?? '').trim();
-    const amountRaw = source.amount;
-    const amount = amountRaw !== undefined && amountRaw !== '' ? Number(amountRaw) : undefined;
+    const amount = parseAmount(source.amount);
 
     const badRequest = (message: string) => {
       res.status(400).json({ code: 'BAD_REQUEST', data: null, message });

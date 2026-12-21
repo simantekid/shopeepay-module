@@ -1,6 +1,7 @@
 import { RequestHandler } from 'express';
 import { findOrderByIdtrx, toIrsResponse } from '../services/orderStore.service';
 import { placeOrder, refreshOrder } from '../services/orderFlow.service';
+import { parseAmount } from '../lib/amount';
 import { IrsOrderRequest, OrderRecord } from '../types/dsn';
 
 async function refreshOrFallback(order: OrderRecord): Promise<OrderRecord> {
@@ -15,12 +16,12 @@ async function refreshOrFallback(order: OrderRecord): Promise<OrderRecord> {
 export const createOrder: RequestHandler = async (req, res, next) => {
   try {
     const source = { ...(req.body as Record<string, unknown>), ...req.query } as Record<string, unknown>;
-    const amountRaw = source.amount;
+    console.log(`[order] input ${req.method} ${req.path}`, JSON.stringify(source));
     const payload: IrsOrderRequest = {
       idtrx: String(source.idtrx ?? '').trim(),
       tujuan: String(source.tujuan ?? '').trim(),
       kode: String(source.kode ?? '').trim(),
-      amount: amountRaw !== undefined && amountRaw !== '' ? Number(amountRaw) : undefined,
+      amount: parseAmount(source.amount),
     };
 
     if (!payload.idtrx || !payload.tujuan || !payload.kode) {

@@ -3,7 +3,7 @@ import * as dsnService from '../services/dsn.service';
 import { findProduct } from '../services/productCatalog.service';
 import { findOrderByIdtrx, saveInquiry, toBillpaymentResponse } from '../services/orderStore.service';
 import { placeOrder, refreshOrder } from '../services/orderFlow.service';
-import { toRupiah } from '../lib/amount';
+import { parseAmount, toRupiah } from '../lib/amount';
 import { idToString } from '../lib/json';
 import {
   billInquiryAttributes,
@@ -138,12 +138,12 @@ async function refreshOrFallback(order: OrderRecord): Promise<OrderRecord> {
 export const billpayment: RequestHandler = async (req, res, next) => {
   try {
     const source = { ...(req.body as Record<string, unknown>), ...req.query } as Record<string, unknown>;
+    console.log(`[billpayment] input ${req.method} ${req.path}`, JSON.stringify(source));
     const jenis = str(source.jenis);
     const produk = str(source.produk);
     const idpel = str(source.idpel);
     const idtrx = str(source.idtrx);
-    const amountRaw = str(source.amount);
-    const amount = amountRaw ? Number(amountRaw) : undefined;
+    const amount = parseAmount(source.amount);
 
     if (jenis !== JENIS_INQUIRY && jenis !== JENIS_BAYAR) {
       res.status(400).json({ code: 'BAD_REQUEST', data: null, message: `jenis must be ${JENIS_INQUIRY} (inquiry) or ${JENIS_BAYAR} (bayar)` });

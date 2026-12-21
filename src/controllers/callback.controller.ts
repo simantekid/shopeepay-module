@@ -58,6 +58,14 @@ async function forwardToIrs(order: OrderRecord) {
 
 export const handleOrderCallback: RequestHandler = (req, res) => {
   const rawBody = req.rawBody ?? (Buffer.isBuffer(req.body) ? req.body : undefined);
+  // Dicetak sebelum cek signature, biar callback yang ditolak juga kelihatan isinya.
+  console.log(
+    `[callback] masuk ${new Date().toISOString()} from ${req.ip}`,
+    `Timestamp=${req.header('Timestamp') ?? '-'} X-Nonce=${req.header('X-Nonce') ?? '-'} Authorization=${req.header('Authorization') ? 'ada' : 'kosong'}`,
+    'raw body:',
+    rawBody?.toString('utf8') || '-',
+  );
+
   const check = verifyCallbackSignature({
     rawBody,
     authorization: req.header('Authorization'),
@@ -72,8 +80,6 @@ export const handleOrderCallback: RequestHandler = (req, res) => {
   }
 
   const rawText = rawBody!.toString('utf8');
-  console.log('[callback] from', req.ip, 'raw body:', rawText);
-
   // Parse ulang dari raw body, bukan req.body: reference_id bisa lebih dari 2^53.
   let payload: DsnCallbackPayload | undefined;
   try {
